@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每日喝水打卡 · 清爽版</title>
+    <style>
+        /* ==================== 全局重置 & 基础样式 ==================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: linear-gradient(160deg, #e0f2fe 0%, #bae6fd 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            /* 浅蓝渐变背景，清爽干净 */
+        }
+
+        /* ==================== 主卡片容器 ==================== */
+        .app-container {
+            width: 100%;
+            max-width: 680px;
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(8px);
+            border-radius: 48px;
+            padding: 40px 32px 48px;
+            box-shadow: 0 25px 40px -12px rgba(0, 100, 150, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            text-align: center;
+            transition: box-shadow 0.3s;
+        }
+
+        /* ==================== 大标题 ==================== */
+        h1 {
+            font-size: clamp(2rem, 8vw, 2.8rem);
+            font-weight: 700;
+            color: #075985;          /* 深蓝，稳重但清爽 */
+            letter-spacing: -0.02em;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 4px rgba(255, 255, 255, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        /* 标题小水滴装饰 */
+        h1::before {
+            content: '💧';
+            font-size: 2.2rem;
+        }
+        h1::after {
+            content: '💧';
+            font-size: 2.2rem;
+        }
+
+        /* 日期 / 目标描述 */
+        .subhead {
+            font-size: 1.1rem;
+            color: #0369a1;
+            margin-bottom: 24px;
+            font-weight: 400;
+            opacity: 0.9;
+        }
+
+        /* ==================== 进度区域 ==================== */
+        .progress-section {
+            margin-bottom: 28px;
+        }
+
+        /* 杯数统计文字 */
+        .cups-count {
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: #0284c7;
+            margin-bottom: 12px;
+            transition: color 0.2s;
+        }
+        .cups-count span {
+            font-size: 2.8rem;
+            font-weight: 800;
+            color: #0c4a6e;
+            margin-right: 4px;
+        }
+
+        /* 水杯图标容器 */
+        .cups-icons {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            min-height: 60px;   /* 防止空时高度塌陷 */
+        }
+
+        /* 单个水杯图标（非图片，纯 CSS + 文本） */
+        .cup-icon {
+            font-size: 2.8rem;
+            line-height: 1;
+            filter: drop-shadow(0 4px 6px rgba(0, 120, 180, 0.2));
+            transition: transform 0.2s ease, filter 0.2s;
+            display: inline-block;
+            /* 默认是半透明，表示未喝；JS 会切换样式 */
+            opacity: 0.4;
+            color: #94a3b8;
+        }
+        /* 已喝的水杯：彩色、发光、稍微放大 */
+        .cup-icon.drunk {
+            opacity: 1;
+            color: #0ea5e9;
+            transform: scale(1.1);
+            filter: drop-shadow(0 6px 10px rgba(14, 165, 233, 0.5));
+            text-shadow: 0 0 10px #7dd3fc;
+        }
+
+        /* 进度条容器（作为辅助视觉） */
+        .progress-bar-bg {
+            background: #cbd5e1;
+            height: 16px;
+            border-radius: 30px;
+            overflow: hidden;
+            margin-top: 8px;
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+        .progress-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #0284c7);
+            border-radius: 30px;
+            transition: width 0.35s ease;
+            box-shadow: 0 0 12px #38bdf8;
+        }
+
+        /* ==================== 按钮区域 ==================== */
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 32px;
+        }
+
+        /* 通用按钮样式 */
+        .btn {
+            border: none;
+            padding: 16px 28px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            border-radius: 60px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.1s ease, box-shadow 0.2s ease, background 0.2s;
+            box-shadow: 0 6px 14px rgba(0, 100, 150, 0.2);
+            letter-spacing: 0.3px;
+            background: white;
+            color: #075985;
+            border: 1px solid rgba(255, 255, 255, 0.9);
+        }
+
+        .btn:active {
+            transform: scale(0.96);
+            box-shadow: 0 2px 6px rgba(0, 100, 150, 0.2);
+        }
+
+        /* 主按钮：喝了一杯水 */
+        .btn-drink {
+            background: linear-gradient(135deg, #0ea5e9, #0284c7);
+            color: white;
+            font-size: 1.5rem;
+            padding: 20px 40px;
+            box-shadow: 0 12px 20px -8px #0284c7;
+            flex: 1 1 200px;
+        }
+        .btn-drink:hover {
+            background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+            box-shadow: 0 16px 24px -8px #0c4a6e;
+            transform: translateY(-3px);
+        }
+
+        /* 次要按钮：撤销 / 重置 */
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.9);
+            color: #075985;
+            padding: 14px 24px;
+            font-size: 1.1rem;
+            flex: 0 1 auto;
+            border: 1px solid #bae6fd;
+        }
+        .btn-secondary:hover {
+            background: white;
+            box-shadow: 0 10px 18px -6px rgba(0, 100, 150, 0.3);
+            transform: translateY(-2px);
+        }
+
+        /* 撤销按钮微调颜色 */
+        .btn-undo {
+            background: #f8fafc;
+            border-color: #94a3b8;
+            color: #1e293b;
+        }
+
+        /* 重置按钮 */
+        .btn-reset {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #b91c1c;
+        }
+        .btn-reset:hover {
+            background: #fee2e2;
+        }
+
+        /* 目标达成时的特殊提示 (会在JS控制显隐) */
+        .goal-message {
+            margin-top: 20px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #15803d;
+            background: #dcfce7;
+            padding: 14px 20px;
+            border-radius: 60px;
+            display: inline-block;
+            box-shadow: 0 6px 14px rgba(21, 128, 61, 0.15);
+            border: 1px solid #86efac;
+            transition: all 0.2s;
+        }
+        /* 隐藏辅助类 */
+        .hidden {
+            display: none !important;
+        }
+
+        /* 小提示：今天日期 */
+        .date-hint {
+            font-size: 0.9rem;
+            color: #38bdf8;
+            margin-top: 24px;
+            opacity: 0.8;
+        }
+
+        /* 小屏幕适配 */
+        @media (max-width: 480px) {
+            .app-container {
+                padding: 28px 16px 36px;
+                border-radius: 32px;
+            }
+            .cup-icon {
+                font-size: 2.2rem;
+            }
+            .btn {
+                padding: 14px 18px;
+                font-size: 1rem;
+            }
+            .btn-drink {
+                font-size: 1.3rem;
+                padding: 16px 20px;
+            }
+            .goal-message {
+                font-size: 1.2rem;
+                padding: 10px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 大标题 -->
+        <h1>今天你喝水了吗？</h1>
+        <!-- 副标题，显示日期和目标 -->
+        <div class="subhead" id="subhead">目标：每天 8 杯水 · 保持水润</div>
+
+        <!-- 进度展示区 -->
+        <div class="progress-section">
+            <!-- 已喝杯数数字 -->
+            <div class="cups-count">
+                <span id="cupsDisplay">0</span> / <span id="goalDisplay">8</span> 杯
+            </div>
+            <!-- 水杯图标容器（由JS动态生成图标） -->
+            <div class="cups-icons" id="cupsIcons"></div>
+            <!-- 进度条（辅助视觉） -->
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="progressFill" style="width: 0%;"></div>
+            </div>
+        </div>
+
+        <!-- 目标达成提示（默认隐藏） -->
+        <div id="goalMessage" class="goal-message hidden">🎉 目标达成，你真棒！ 🎉</div>
+
+        <!-- 按钮组 -->
+        <div class="button-group">
+            <button class="btn btn-drink" id="drinkBtn">💧 喝了一杯水！</button>
+            <button class="btn btn-secondary btn-undo" id="undoBtn">↩️ 撤销</button>
+            <button class="btn btn-secondary btn-reset" id="resetBtn">🔄 重置</button>
+        </div>
+
+        <!-- 显示今天的日期，增强仪式感 -->
+        <div class="date-hint" id="dateHint"></div>
+    </div>
+
+    <script>
+        // ==================== 配置参数 ====================
+        const GOAL = 8;                     // 每日目标杯数
+        const STORAGE_KEY = 'waterCupsData'; // localStorage 存储的键名
+
+        // ==================== 获取页面元素 ====================
+        const cupsDisplay = document.getElementById('cupsDisplay');
+        const goalDisplay = document.getElementById('goalDisplay');
+        const cupsIcons = document.getElementById('cupsIcons');
+        const progressFill = document.getElementById('progressFill');
+        const goalMessage = document.getElementById('goalMessage');
+        const dateHint = document.getElementById('dateHint');
+        const subhead = document.getElementById('subhead');
+
+        const drinkBtn = document.getElementById('drinkBtn');
+        const undoBtn = document.getElementById('undoBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // ==================== 数据管理 (localStorage) ====================
+        // 存储的数据结构：
+        // {
+        //   date: '2025-03-21',   // 最后记录的日期（字符串）
+        //   cups: 5               // 当天已喝杯数
+        // }
+
+        // 获取今天日期字符串 (YYYY-MM-DD)
+        function getTodayString() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // 从 localStorage 读取数据，并处理跨天重置
+        function loadData() {
+            const today = getTodayString();
+            const stored = localStorage.getItem(STORAGE_KEY);
+
+            if (stored) {
+                try {
+                    const data = JSON.parse(stored);
+                    // 检查存储的日期是否是今天
+                    if (data.date === today) {
+                        // 同一天，返回存储的杯数
+                        return { cups: data.cups || 0, date: today };
+                    } else {
+                        // 日期不同 (第二天或以后) → 自动重置为 0
+                        // 同时更新存储的日期为今天，杯数归零
+                        const newData = { date: today, cups: 0 };
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
+                        return newData;
+                    }
+                } catch (e) {
+                    // 如果JSON解析出错（比如手动改了存储），重置数据
+                    console.warn('存储数据损坏，重置为默认值');
+                    const defaultData = { date: today, cups: 0 };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
+                    return defaultData;
+                }
+            } else {
+                // 没有存储数据 → 初始状态
+                const defaultData = { date: today, cups: 0 };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
+                return defaultData;
+            }
+        }
+
+        // 保存数据到 localStorage (只保存当天杯数)
+        function saveData(cups) {
+            const today = getTodayString();
+            const data = { date: today, cups: cups };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        // ==================== 全局状态 ====================
+        let currentCups = 0;   // 当前已喝杯数
+
+        // ==================== 界面渲染函数 ====================
+        // 根据 currentCups 更新所有UI元素
+        function renderUI() {
+            // 1. 更新数字显示
+            cupsDisplay.textContent = currentCups;
+            goalDisplay.textContent = GOAL;
+
+            // 2. 更新水杯图标（动态生成）
+            // 先清空容器
+            cupsIcons.innerHTML = '';
+            // 生成 GOAL 个水杯图标
+            for (let i = 0; i < GOAL; i++) {
+                const cup = document.createElement('span');
+                cup.className = 'cup-icon';
+                // 如果索引小于当前杯数，加上 drunk 类（显示为满杯）
+                if (i < currentCups) {
+                    cup.classList.add('drunk');
+                }
+                cup.textContent = '🥤';   // 使用吸管杯 emoji，代表水杯（也可用 💧，但🥤更像杯子）
+                // 可以稍微丰富一下，用不同emoji？但统一用🥤更清晰
+                cupsIcons.appendChild(cup);
+            }
+
+            // 3. 更新进度条宽度 (百分比)
+            const percent = Math.min((currentCups / GOAL) * 100, 100);
+            progressFill.style.width = percent + '%';
+
+            // 4. 控制目标达成提示的显示/隐藏
+            if (currentCups >= GOAL) {
+                goalMessage.classList.remove('hidden');
+            } else {
+                goalMessage.classList.add('hidden');
+            }
+
+            // 5. 副标题动态更新（显示当前进度状态）
+            if (currentCups === 0) {
+                subhead.textContent = `目标：每天 ${GOAL} 杯水 · 开始喝水吧！`;
+            } else if (currentCups < GOAL) {
+                subhead.textContent = `目标：每天 ${GOAL} 杯水 · 还差 ${GOAL - currentCups} 杯`;
+            } else {
+                subhead.textContent = `目标：每天 ${GOAL} 杯水 · 已达成！继续保持 💪`;
+            }
+        }
+
+        // ==================== 更新数据 + UI + 存储 ====================
+        function updateCups(newCups) {
+            // 确保杯数在 0 到 GOAL 之间（可以超过目标吗？允许超过，但进度条和图标已经满了）
+            // 为了友好，我们允许超过目标，但图标只显示到GOAL，数字可以继续增加？或者限制最大GOAL？这里我们允许超过，但为了界面合理，超过部分不额外显示图标，但数字保留。
+            // 但更好的体验：达到目标后还可以继续喝，数字增加，但目标达成提示一直在。
+            // 所以不限制最大值，只限制最小值不小于0
+            if (newCups < 0) newCups = 0;
+            // 没有上限，可以继续喝，但图标只显示前GOAL个为满杯，多出的杯子不额外显示，但数字会显示
+            // 不过为了视觉不突兀，我们可以让图标只渲染到GOAL，但数字超过时也能看到
+            // 调整：currentCups 可以 > GOAL，进度条保持100%，图标全部满。可以。
+
+            currentCups = newCups;
+            // 保存到 localStorage
+            saveData(currentCups);
+            // 重新渲染界面
+            renderUI();
+        }
+
+        // ==================== 初始化 ====================
+        function init() {
+            // 1. 加载数据（自动处理日期重置）
+            const data = loadData();
+            currentCups = data.cups;
+
+            // 2. 更新日期提示
+            const today = new Date();
+            const dateStr = today.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+            dateHint.textContent = `📅 ${dateStr}`;
+
+            // 3. 渲染界面
+            renderUI();
+
+            // 4. 绑定事件监听器
+            // 喝一杯水
+            drinkBtn.addEventListener('click', () => {
+                updateCups(currentCups + 1);
+            });
+
+            // 撤销：减一杯（但不能小于0）
+            undoBtn.addEventListener('click', () => {
+                if (currentCups > 0) {
+                    updateCups(currentCups - 1);
+                } else {
+                    // 可以给一个轻微提示（可选）
+                    // 比如按钮抖动一下？但为了简洁，可以忽略，或者alert
+                    // 使用alert不太友好。我们直接忽略。
+                }
+            });
+
+            // 重置：清零
+            resetBtn.addEventListener('click', () => {
+                // 重置前确认？新手友好，直接重置，但可以加一个确认框？
+                // 为了避免误触，可以加confirm。但可能影响体验。这里我们直接重置，因为用户明确点击重置。
+                // 不过为了友好，加一个简单的确认？或者不加。我选择不加确认，因为按钮明确。
+                updateCups(0);
+            });
+
+            // 可选：键盘支持，但按钮本身支持空格/回车
+        }
+
+        // 页面加载后初始化
+        init();
+
+        // ==================== 跨天自动重置的补充 ====================
+        // 上面loadData里已经处理了跨天重置，但页面打开后可能一直不关，过了零点不会自动重置。
+        // 为了更严谨，可以定时检查日期是否变化（比如每分钟检查一次），但新手教程不必太复杂。
+        // 这里简单处理：监听窗口获得焦点时检查日期（用户切换回来时更新）
+        window.addEventListener('focus', () => {
+            const today = getTodayString();
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                try {
+                    const data = JSON.parse(stored);
+                    if (data.date !== today) {
+                        // 日期变了，重置为0并重新加载
+                        const newData = { date: today, cups: 0 };
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
+                        currentCups = 0;
+                        renderUI();
+                        // 更新日期提示
+                        const newToday = new Date();
+                        const dateStr = newToday.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+                        dateHint.textContent = `📅 ${dateStr}`;
+                    }
+                } catch (e) {}
+            }
+        });
+
+        // 另外，页面可见性变化时也检查一下（比如从后台切回）
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                const today = getTodayString();
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    try {
+                        const data = JSON.parse(stored);
+                        if (data.date !== today) {
+                            const newData = { date: today, cups: 0 };
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(newData));
+                            currentCups = 0;
+                            renderUI();
+                            const newToday = new Date();
+                            const dateStr = newToday.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+                            dateHint.textContent = `📅 ${dateStr}`;
+                        }
+                    } catch (e) {}
+                }
+            }
+        });
+    </script>
+</body>
+</html>
