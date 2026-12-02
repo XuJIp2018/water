@@ -247,6 +247,62 @@
             opacity: 0.8;
         }
 
+        /* ==================== 目标达成：撒花 + 闪光特效 ==================== */
+        /* 撒花层：覆盖整个视口，但不拦截鼠标点击 */
+        .confetti-container {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        /* 单个纸屑：从视口上方随机位置落下并旋转 */
+        .confetti {
+            position: absolute;
+            top: -20px;
+            opacity: 0;
+            animation-name: confetti-fall;
+            animation-timing-function: linear;
+            animation-fill-mode: forwards;
+        }
+        @keyframes confetti-fall {
+            0% {
+                transform: translate3d(0, -10vh, 0) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translate3d(var(--drift, 0px), 110vh, 0) rotate(var(--spin, 360deg));
+                opacity: 1;
+            }
+        }
+
+        /* 闪光层：达成瞬间全屏闪一下 */
+        .flash-overlay {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(255, 255, 255, 0.95), rgba(125, 211, 252, 0.6));
+            opacity: 0;
+            pointer-events: none;
+            z-index: 9998;
+        }
+        .flash-overlay.flash {
+            animation: goal-flash 0.9s ease-out;
+        }
+        @keyframes goal-flash {
+            0%   { opacity: 0; }
+            20%  { opacity: 0.9; }
+            100% { opacity: 0; }
+        }
+
+        /* 尊重系统"减少动态效果"设置：关闭特效动画 */
+        @media (prefers-reduced-motion: reduce) {
+            .confetti,
+            .flash-overlay.flash {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+            }
+        }
+
         /* 小屏幕适配 */
         @media (max-width: 480px) {
             .app-container {
@@ -306,6 +362,10 @@
         <div class="date-hint" id="dateHint"></div>
     </div>
 
+    <!-- 庆祝特效层（撒花 + 闪光），覆盖全屏但不影响点击 -->
+    <div class="confetti-container" id="confettiContainer"></div>
+    <div class="flash-overlay" id="flashOverlay"></div>
+
     <script>
         // ==================== 配置参数 ====================
         const GOAL = 8;                     // 每日目标杯数
@@ -323,6 +383,8 @@
         const drinkBtn = document.getElementById('drinkBtn');
         const undoBtn = document.getElementById('undoBtn');
         const resetBtn = document.getElementById('resetBtn');
+        const confettiContainer = document.getElementById('confettiContainer');
+        const flashOverlay = document.getElementById('flashOverlay');
 
         // ==================== 数据管理 (localStorage) ====================
         // 存储的数据结构：
@@ -384,6 +446,43 @@
         // ==================== 全局状态 ====================
         let currentCups = 0;   // 当前已喝杯数
 
+        // ==================== 目标达成庆祝特效 ====================
+        // 喝满 GOAL 杯时：全屏闪一下 + 撒花，动画结束后自动清理节点
+        function celebrate() {
+            // 1. 全屏闪光（先移除类并强制重排，保证连续触发时动画能重新播放）
+            flashOverlay.classList.remove('flash');
+            void flashOverlay.offsetWidth;
+            flashOverlay.classList.add('flash');
+            flashOverlay.addEventListener('animationend', () => {
+                flashOverlay.classList.remove('flash');
+            }, { once: true });
+
+            // 2. 撒花：随机颜色、大小、位置、下落时长与旋转角度
+            const colors = ['#38bdf8', '#0ea5e9', '#22c55e', '#facc15', '#f472b6', '#a78bfa', '#fb7185'];
+            const fragment = document.createDocumentFragment();
+
+            for (let i = 0; i < 80; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti';
+
+                const size = 8 + Math.random() * 8;                 // 纸屑尺寸 8~16px
+                piece.style.left = (Math.random() * 100) + '%';     // 随机水平起点
+                piece.style.width = size + 'px';
+                piece.style.height = (size * 1.5) + 'px';
+                piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDelay = (Math.random() * 0.5) + 's';
+                piece.style.animationDuration = (2 + Math.random() * 1.5) + 's';
+                piece.style.setProperty('--drift', (Math.random() * 200 - 100) + 'px'); // 左右飘动
+                piece.style.setProperty('--spin', (Math.random() * 720 - 360) + 'deg'); // 旋转
+                if (i % 3 === 0) piece.style.borderRadius = '50%';  // 部分做成圆形纸屑
+
+                // 动画结束后移除自身，避免节点堆积
+                piece.addEventListener('animationend', () => piece.remove(), { once: true });
+                fragment.appendChild(piece);
+            }
+            confettiContainer.appendChild(fragment);
+        }
+
         // ==================== 界面渲染函数 ====================
         // 根据 currentCups 更新所有UI元素
         function renderUI() {
@@ -439,11 +538,19 @@
             // 不过为了视觉不突兀，我们可以让图标只渲染到GOAL，但数字超过时也能看到
             // 调整：currentCups 可以 > GOAL，进度条保持100%，图标全部满。可以。
 
+            // 记录更新前是否已达成，避免撤销到 8 杯或页面加载时重复撒花
+            const wasGoalReached = currentCups >= GOAL;
+
             currentCups = newCups;
             // 保存到 localStorage
             saveData(currentCups);
             // 重新渲染界面
             renderUI();
+
+            // 从未达成 → 达成（喝满 8 杯）时触发庆祝
+            if (!wasGoalReached && currentCups >= GOAL) {
+                celebrate();
+            }
         }
 
         // ==================== 初始化 ====================
